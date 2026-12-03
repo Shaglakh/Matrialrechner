@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Materialrechner</title>
+<style>
+:root{--bg:#f4f5f9;--card:#fff;--tx:#1b1e2b;--mu:#6a6f85;--bd:#d9dce8;--ac:#d99a00;--ok:#1d9a53;--bad:#d23b3b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14161f;--card:#1e2130;--tx:#eceef7;--mu:#9aa0b8;--bd:#32364a;--ac:#f0b429;--ok:#44c47e;--bad:#ff6b6b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14161f;--card:#1e2130;--tx:#eceef7;--mu:#9aa0b8;--bd:#32364a;--ac:#f0b429;--ok:#44c47e;--bad:#ff6b6b;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:12px;max-width:640px;margin-inline:auto}
+h1{font-size:20px;margin:4px 0 12px}h2{font-size:15px;margin:0 0 8px;color:var(--ac)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:12px}
+.row{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+.row .n{flex:1;min-width:0}
+input,select,button{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:7px}
+select{flex:1;min-width:0}
+input[type=number]{width:96px;text-align:right}
+button{cursor:pointer}.pri{background:var(--ac);color:#000;border:0;font-weight:600}
+table{width:100%;border-collapse:collapse}td,th{padding:5px 3px;text-align:right;border-bottom:1px solid var(--bd)}td:first-child,th:first-child{text-align:left}th{color:var(--mu);font-weight:500;font-size:12px}
+.mu{color:var(--mu);font-size:13px}.scroll{overflow-x:auto}details summary{cursor:pointer;color:var(--mu);margin-bottom:8px}
+</style>
+</head>
+<body>
+<h1>Materialrechner</h1>
+
+<div class="card"><h2>1. Ziel (benötigte Menge)</h2><div id="goals"></div>
+<div class="row"><select id="addSel"></select><button class="pri" onclick="addGoal()">+ Ziel</button></div>
+<div class="mu">Vorgabe: Konsole St. 17 auf 18. Habe = dein Bestand dieses Produkts, wird vom Ziel abgezogen.</div></div>
+
+<div class="card"><h2>Gesamtbedarf an Rohstoffen</h2><div id="res"></div></div>
+
+<div class="card"><h2>Herstellen und Dauer</h2><div id="steps" class="scroll"></div></div>
+
+<div class="card"><details><summary>Rezepte und Herstellungszeiten (Sekunden pro Craft)</summary><div id="rec"></div>
+<div class="mu">Fehlende Zeiten kannst du hier selbst eintragen. Sie werden gespeichert.</div></details></div>
+
+<script>
+const R={};
+const add=(n,o,i,t)=>{R[n]={o,i,t:t==null?null:t}}; // o = Menge pro Craft, t = Sekunden pro Craft
+add('Holzkohle',2,{Holz:4},9);
+add('Eisenbarren',1,{Eisenerz:2,Holz:3},9);
+add('Kupferbarren',1,{Kupfererz:3,Holz:4},14);
+add('Schwefelpulver',1,{Schwefelerz:3,Holz:4},14);
+add('Legierung',1,{Kupferbarren:1,Eisenbarren:1,Holzkohle:1},14.7);
+add('Stahlbarren',1,{Eisenbarren:2,Kalk:2,Holzkohle:1},24.6);
+add('Ballistische Keramik',1,{Lehm:5,Holzkohle:1},44);
+add('Titanbarren',1,{Titanerz:3,Holzkohle:4},59);
+add('Kobaltlegierung',1,{Kobalterz:4,Holzkohle:5},73);
+add('Treibstoffkanister',10,{Käse:2,Holz:40},1773);
+add('Pistolenmunitionskiste',1,{Eisenbarren:180,Holzkohle:120,Schwefelpulver:180},709);
+add('Hochenergiebatterie',20,{Stahlbarren:100,Lithiumkobaltoxid:100,'Dunkles Erz':200});
+add('Gewehrmunition',100,{Holzkohle:20,Schwefelpulver:30,Salpeter:1},226);
+add('MG-Munition',200,{Kupferbarren:40,Salpeter:1,Schwefelpulver:50,Silbermünzen:1},265);
+add('Maschinengewehrmunitionskiste',1,{Kupferbarren:480,Salpeter:12,Schwefelpulver:600,Silbermünzen:12});
+add('Scharfschützen-Munition',20,{Kupferbarren:30,Salpeter:1,Stahlbarren:20,Silbermünzen:1},256);
+add('Scharfschützenmunitionskiste',1,{Kupferbarren:360,Salpeter:12,Stahlbarren:240,Silbermünzen:12});
+add('HE-Granate',10,{Stahlbarren:5,Schwefelpulver:10,Granatenstift:1});
+add('TNT',3,{Eisenbarren:5,Schwefelpulver:8,Dynamit:1});
+add('C4',5,{Dynamit:1,'Sprengstoff-Eimer':1,Salpeter:1});
+add('Raketenkiste',1,{Stahlbarren:480,Salpeter:12,'Grüne Flasche':12});
+add('Verfestigter Treibstoff',100,{Treibstoffkanister:100,Zusatzfläschchen:2},443);
+add('Verfestigter-Treibstoff-Kiste',1,{Treibstoffkanister:1200,Zusatzfläschchen:24});
+add('Leichtpanzer-Granaten-Kiste',1,{Stahlbarren:600,'Weiße Kristalle':24,'Grüne Flasche':12,'Grünes Kreuzteil':12});
+add('Schwerpanzer-Granaten-Kiste',1,{Kobaltlegierung:600,'Weiße Kristalle':24,'Grünes Kreuzteil':12,'Rotes Granatenteil':12});
+add('Fliegerbomben-Kiste',1,{Stahlbarren:960,'Weiße Kristalle':24,'Grüne Flasche':24,'Grünes Kreuzteil':24});
+const keys=Object.keys(R);
+let G=[{n:'Stahlbarren',q:2180},{n:'Titanbarren',q:1030},{n:'Kobaltlegierung',q:520},{n:'Hochenergiebatterie',q:150}],T={};
+try{const o=JSON.parse(localStorage.getItem('mr3'));if(o){G=o.G||G;T=o.T||T}}catch(e){}
+const save=()=>{try{localStorage.setItem('mr3',JSON.stringify({G,T}))}catch(e){}};
+const f=n=>Math.round(n).toLocaleString('de-AT');
+const tm=k=>T[k]!=null?T[k]:R[k].t;
+const fmt=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h?h+' h ':'')+(h||m?m+' min ':'')+x+' s'};
+function calc(){
+ const d={};G.forEach(g=>d[g.n]=(d[g.n]||0)+Math.max(0,g.q-(g.h||0)));
+ const crafts={};
+ [...keys].reverse().forEach(k=>{const q=d[k]||0;if(q<=0)return;const r=R[k],n=Math.ceil(q/r.o);crafts[k]=n;for(const[a,b]of Object.entries(r.i))d[a]=(d[a]||0)+n*b});
+ const raw=Object.entries(d).filter(([k,v])=>!R[k]&&v>0).sort((a,b)=>b[1]-a[1]);
+ return{raw,crafts};
+}
+function out(){
+ const{raw,crafts}=calc();
+ document.getElementById('res').innerHTML=raw.length?`<table><tr><th>Rohstoff</th><th>Benötigt</th></tr>${raw.map(([k,v])=>`<tr><td>${k}</td><td><b>${f(v)}</b></td></tr>`).join('')}</table>`:'<p class="mu">Ziel und Menge wählen, dann erscheint hier der Bedarf.</p>';
+ let tot=0;const unk=[];
+ const rows=keys.filter(k=>crafts[k]).map(k=>{const n=crafts[k],t=tm(k);if(t==null)unk.push(k);else tot+=n*t;return`<tr><td>${k}</td><td>${f(n*R[k].o)}</td><td>${f(n)}</td><td>${t==null?'?':fmt(n*t)}</td></tr>`});
+ document.getElementById('steps').innerHTML=rows.length?`<table><tr><th>Produkt</th><th>Menge</th><th>Crafts</th><th>Dauer</th></tr>${rows.join('')}</table><p><b>Gesamtdauer nacheinander: ${fmt(tot)}</b>${unk.length?'<br><span class="mu">Zeit unbekannt für: '+unk.join(', ')+'</span>':''}</p><p class="mu">Parallele Crafts in mehreren Öfen sind kürzer.</p>`:'<span class="mu">Nichts herzustellen.</span>';
+}
+function render(){
+ document.getElementById('goals').innerHTML=G.map((g,i)=>`<div class="row"><span class="n">${g.n}</span><label class="mu" style="display:flex;flex-direction:column;gap:2px">Ziel<input type="number" min="0" inputmode="numeric" style="width:80px" value="${g.q}" oninput="G[${i}].q=Math.max(0,+this.value||0);upd()"></label><label class="mu" style="display:flex;flex-direction:column;gap:2px">Habe<input type="number" min="0" inputmode="numeric" style="width:80px" value="${g.h||0}" oninput="G[${i}].h=Math.max(0,+this.value||0);upd()"></label><button onclick="G.splice(${i},1);save();render()">✕</button></div>`).join('');
+ document.getElementById('addSel').innerHTML=keys.map(n=>`<option>${n}</option>`).join('');
+ document.getElementById('rec').innerHTML=keys.map((k,i)=>`<div class="row"><span class="n"><b>${k}</b> <span class="mu">(ergibt ${R[k].o}): ${Object.entries(R[k].i).map(([a,b])=>b+'× '+a).join(', ')}</span></span><input type="number" min="0" placeholder="?" value="${tm(k)==null?'':tm(k)}" oninput="setT(${i},this.value)"></div>`).join('');
+ out();
+}
+function setT(i,v){T[keys[i]]=v===''?null:+v;upd()}
+function upd(){save();out()}
+function addGoal(){const n=document.getElementById('addSel').value;if(!G.find(g=>g.n===n))G.push({n,q:1});save();render()}
+render();
+</script>
+</body>
+</html>
