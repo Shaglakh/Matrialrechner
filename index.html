@@ -19,6 +19,7 @@ select{flex:1;min-width:0}
 input[type=number]{width:96px;text-align:right}
 button{cursor:pointer}.pri{background:var(--ac);color:#000;border:0;font-weight:600}
 table{width:100%;border-collapse:collapse}td,th{padding:5px 3px;text-align:right;border-bottom:1px solid var(--bd)}td:first-child,th:first-child{text-align:left}th{color:var(--mu);font-weight:500;font-size:12px}
+.tabs{display:flex;gap:6px;margin:6px 0}.tabs button{flex:1;padding:8px 4px}.tabs button.on{background:var(--ac);color:#000;border:0;font-weight:600}
 .mu{color:var(--mu);font-size:13px}.scroll{overflow-x:auto}details summary{cursor:pointer;color:var(--mu);margin-bottom:8px}
 </style>
 </head>
@@ -26,14 +27,31 @@ table{width:100%;border-collapse:collapse}td,th{padding:5px 3px;text-align:right
 <h1>Materialrechner</h1>
 
 <div class="card"><h2>1. Ziel (benötigte Menge)</h2><div id="goals"></div>
+<div class="tabs" id="tabs1"></div>
 <div class="row"><select id="addSel"></select><button class="pri" onclick="addGoal()">+ Ziel</button></div>
-<div class="mu">Vorgabe: Konsole St. 17 auf 18. Habe = dein Bestand dieses Produkts, wird vom Ziel abgezogen.</div></div>
+<div class="row" style="margin-top:8px"><input id="pname" type="text" placeholder="Name der Liste" style="flex:1;min-width:0"><button class="pri" onclick="savePreset()">Speichern</button></div>
+<div id="presets"></div>
+<div class="mu">Habe = dein Bestand dieses Produkts, wird vom Ziel abgezogen.</div></div>
+
+<div class="card"><details><summary>Bestand: importieren und alle Mengen (Rohstoffe, Barren, Kisten)</summary>
+<div style="background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:13px">
+<b>So geht's</b>
+<ol style="margin:4px 0 4px;padding-left:18px">
+<li>Tippe auf <b>Vorlage einfügen</b>. Es erscheinen alle Materialien, je eine pro Zeile.</li>
+<li>Trage hinter dem <b>=</b> deine Menge aus dem Lager ein. Nicht benötigte Zeilen kannst du löschen oder auf 0 lassen.</li>
+<li>Tippe auf <b>Übernehmen</b>. Die Mengen gelten sofort in der Rechnung.</li>
+</ol>
+<span class="mu">Schneller: Schick deinen Lager-Screenshot an Claude und lass dir die fertige Zeile geben, z. B. <i>Holz=3534, Eisenerz=161, Holzkohle=1839</i>. Dann einfügen und Übernehmen. Trenner sind Komma, Semikolon oder neue Zeile. Der Punkt bei Tausendern (3.534) ist erlaubt.<br>Bestand wird nur auf diesem Gerät gespeichert und von den Zielmengen abgezogen, auch bei Barren, Holzkohle und Kisten.</span>
+</div>
+<textarea id="imp" style="width:100%;min-height:80px;background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:7px;font:inherit" placeholder="Name=Menge, Name=Menge, ..."></textarea>
+<div class="row" style="margin-top:6px"><button onclick="tplS()">Vorlage einfügen</button><button class="pri" onclick="importS()">Übernehmen</button><span id="impmsg" class="mu"></span></div>
+<div id="stk" style="margin-top:8px"></div></details></div>
 
 <div class="card"><h2>Gesamtbedarf an Rohstoffen</h2><div id="res"></div></div>
 
 <div class="card"><h2>Herstellen und Dauer</h2><div id="steps" class="scroll"></div></div>
 
-<div class="card"><details><summary>Rezepte und Herstellungszeiten (Sekunden pro Craft)</summary><div id="rec"></div>
+<div class="card"><details><summary>Rezepte und Herstellungszeiten (Sekunden pro Craft)</summary><div class="tabs" id="tabs2"></div><div id="rec"></div>
 <div class="mu">Fehlende Zeiten kannst du hier selbst eintragen. Sie werden gespeichert.</div></details></div>
 
 <script>
@@ -62,23 +80,64 @@ add('HE-Granate',10,{Stahlbarren:5,Schwefelpulver:10,Granatenstift:1});
 add('TNT',3,{Eisenbarren:5,Schwefelpulver:8,Dynamit:1});
 add('C4',5,{Dynamit:1,'Sprengstoff-Eimer':1,Salpeter:1});
 add('Raketenkiste',1,{Stahlbarren:480,Salpeter:12,'Grüne Flasche':12});
-add('Verfestigter Treibstoff',100,{Treibstoffkanister:100,Zusatzfläschchen:2},443);
-add('Verfestigter-Treibstoff-Kiste',1,{Treibstoffkanister:1200,Zusatzfläschchen:24});
+add('Verfestigter Treibstoff',100,{Treibstoffkanister:100,Gelierungsmittel:2},443);
+add('Verfestigter-Treibstoff-Kiste',1,{Treibstoffkanister:1200,Gelierungsmittel:24});
 add('Leichtpanzer-Granaten-Kiste',1,{Stahlbarren:600,'Weiße Kristalle':24,'Grüne Flasche':12,'Grünes Kreuzteil':12});
 add('Schwerpanzer-Granaten-Kiste',1,{Kobaltlegierung:600,'Weiße Kristalle':24,'Grünes Kreuzteil':12,'Rotes Granatenteil':12});
 add('Fliegerbomben-Kiste',1,{Stahlbarren:960,'Weiße Kristalle':24,'Grüne Flasche':24,'Grünes Kreuzteil':24});
+add('Seil',1,{Leinen:2},1);
+add('Feinfaden',1,{Leinen:5},1);
+add('Dicker Stoff',1,{Leinen:10},1);
+add('Leder',1,{Fell:10,Fett:1},1);
+add('Medikit',1,{'Dicker Stoff':1,'Kräuter':1},1);
+add('Medizinkoffer-Kiste',1,{'Dicker Stoff':40,'Kräuter':40,Eisenbarren:5});
+add('Machete',1,{Holz:2,Eisenbarren:5},1);
+add('Verband',1,{Leinen:5},1);
+add('Baseballschläger',1,{Holz:6},1);
+add('Steinaxt',1,{Holz:1,Stein:1},1);
+add('Steinspitzhacke',1,{Holz:1,Stein:1},1);
+add('Verstärkte EOD-Weste',1,{'Verstärktes FRC':6,'Ballistische Titanplatte':5,Stahlbarren:120});
+add('Mech-Stiefel (Krieger)',1,{'Kohlenstoff-Nanomaterial':8,Hochenergiebatterie:8,Stahlbarren:60});
+add('Mech-Hose (Krieger)',1,{'Kohlenstoff-Nanomaterial':10,Hochenergiebatterie:10,Stahlbarren:80});
+add('Feldtasche',1,{Leder:50,'Verstärktes FRC':4,Feinfaden:20});
+add('Ifrit-Helm',1,{'Kohlenstoff-Nanomaterial':22,'Ballistisches Glas':8,Stahlbarren:200,'Fortg. Drachenflammen-Legierung':25});
+add('Entdecker-Weste',1,{FRC:5,Stahlbarren:60,'Drachenflammen-Legierung':10},84931);
+add('T-Shirt',1,{'Leinen':8},1);
+add('Jeans',1,{'Leinen':8},1);
+add('Kappe',1,{'Seil':1,'Leinen':4},9);
+add('Sport-Leinenschuhe',1,{'Seil':2,'Leinen':4},9);
+add('Lederweste',1,{'Fell':20},1);
+add('Kleiner Rucksack',1,{'Fell':2,'Dicker Stoff':1},1);
+add('Lederjacke',1,{'Fell':20,Feinfaden:5},294);
+add('Lederhose',1,{'Fell':20,Feinfaden:5},294);
+add('Mütze',1,{'Fell':7,Feinfaden:3},294);
+add('Lederschuhe',1,{'Fell':7,Feinfaden:3,'Gummi':2});
+add('Motorradhelm',1,{'Fell':20,Kupferbarren:30,'Gummi':2});
+add('Ballistische Weste',1,{'Fell':30,'Dicker Stoff':10,Ballistikfaser:3},10616);
+add('Taktischer Rucksack',1,{Leder:15,'Dicker Stoff':20,Feinfaden:5});
+add('Militärhelm',1,{'Ballistische Polsterung':2,Stahlbarren:20,Ballistikfaser:7},42465);
 const keys=Object.keys(R);
-let S={},RAW=[];
+const WAFFEN=['Machete','Baseballschläger','Steinaxt','Steinspitzhacke','Pistolenmunitionskiste','Gewehrmunition','Gewehrmunitionskiste','MG-Munition','Maschinengewehrmunitionskiste','Scharfschützen-Munition','Scharfschützenmunitionskiste','HE-Granate','TNT','C4','Raketenkiste','Leichtpanzer-Granaten-Kiste','Schwerpanzer-Granaten-Kiste','Fliegerbomben-Kiste'];
+const AUS=['T-Shirt','Jeans','Kappe','Sport-Leinenschuhe','Lederweste','Kleiner Rucksack','Lederjacke','Lederhose','Mütze','Lederschuhe','Motorradhelm','Ballistische Weste','Taktischer Rucksack','Militärhelm','Verstärkte EOD-Weste','Mech-Stiefel (Krieger)','Mech-Hose (Krieger)','Feldtasche','Ifrit-Helm','Entdecker-Weste'];
+const CATS=['Material','Ausrüstung','Waffen'];
+const cat=k=>WAFFEN.includes(k)?'Waffen':AUS.includes(k)?'Ausrüstung':'Material';
+let tab='Material';
+function setTab(t){tab=t;render()}
+const tabsHtml=()=>CATS.map(c=>`<button class="${c===tab?'on':''}" onclick="setTab('${c}')">${c}</button>`).join('');
+const EXTRA=['Leinen','Fell','Gummi','Kräuter','Ballistische Polsterung','Marmor','Stein','Ballistische Titanplatte','Verstärktes FRC','Drachenflammen-Legierung','Gips','Ballistikfaser','Fortg. Drachenflammen-Legierung','Feuerdrachen-Herz','Ballistisches Glas','Ballistische Stahlplatte','Leder','Dicker Stoff','Feinfaden','FRC','Kohlenstoff-Nanomaterial'];
+let S={},RAW=[],P={},ALL=[];
 let G=[{n:'Stahlbarren',q:2180},{n:'Titanbarren',q:1030},{n:'Kobaltlegierung',q:520},{n:'Hochenergiebatterie',q:150}],T={};
-try{const o=JSON.parse(localStorage.getItem('mr3'));if(o){G=o.G||G;T=o.T||T;S=o.S||S}}catch(e){}
-const save=()=>{try{localStorage.setItem('mr3',JSON.stringify({G,T,S}))}catch(e){}};
+try{const o=JSON.parse(localStorage.getItem('mr3'));if(o){G=o.G||G;T=o.T||T;S=o.S||S;P=o.P||P}}catch(e){}
+if(S['Gelierungsmittel']==null&&S['Zusatzfläschchen']!=null){S.Gelierungsmittel=S['Zusatzfläschchen']}delete S['Zusatzfläschchen'];
+G.forEach(g=>{if(g.h){S[g.n]=Math.max(S[g.n]||0,g.h)}delete g.h});
+const save=()=>{try{localStorage.setItem('mr3',JSON.stringify({G,T,S,P}))}catch(e){}};
 const f=n=>Math.round(n).toLocaleString('de-AT');
 const tm=k=>T[k]!=null?T[k]:R[k].t;
 const fmt=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h?h+' h ':'')+(h||m?m+' min ':'')+x+' s'};
 function calc(){
- const d={};G.forEach(g=>d[g.n]=(d[g.n]||0)+Math.max(0,g.q-(g.h||0)));
+ const d={};G.forEach(g=>d[g.n]=(d[g.n]||0)+g.q);
  const crafts={};
- [...keys].reverse().forEach(k=>{const q=d[k]||0;if(q<=0)return;const r=R[k],n=Math.ceil(q/r.o);crafts[k]=n;for(const[a,b]of Object.entries(r.i))d[a]=(d[a]||0)+n*b});
+ [...keys].reverse().forEach(k=>{const q=(d[k]||0)-(S[k]||0);if(q<=0)return;const r=R[k],n=Math.ceil(q/r.o);crafts[k]=n;for(const[a,b]of Object.entries(r.i))d[a]=(d[a]||0)+n*b});
  const raw=Object.entries(d).filter(([k,v])=>!R[k]&&v>0).sort((a,b)=>b[1]-a[1]);
  return{raw,crafts};
 }
@@ -90,17 +149,30 @@ function out(){
  const rows=keys.filter(k=>crafts[k]).map(k=>{const n=crafts[k],t=tm(k);if(t==null)unk.push(k);else tot+=n*t;return`<tr><td>${k}</td><td>${f(n*R[k].o)}</td><td>${f(n)}</td><td>${t==null?'?':fmt(n*t)}</td></tr>`});
  document.getElementById('steps').innerHTML=rows.length?`<table><tr><th>Produkt</th><th>Menge</th><th>Crafts</th><th>Dauer</th></tr>${rows.join('')}</table><p><b>Gesamtdauer nacheinander: ${fmt(tot)}</b>${unk.length?'<br><span class="mu">Zeit unbekannt für: '+unk.join(', ')+'</span>':''}</p><p class="mu">Parallele Crafts in mehreren Öfen sind kürzer.</p>`:'<span class="mu">Nichts herzustellen.</span>';
 }
-function render(){
- document.getElementById('goals').innerHTML=G.map((g,i)=>`<div class="row"><span class="n">${g.n}</span><label class="mu" style="display:flex;flex-direction:column;gap:2px">Ziel<input type="number" min="0" inputmode="numeric" style="width:80px" value="${g.q}" oninput="G[${i}].q=Math.max(0,+this.value||0);upd()"></label><label class="mu" style="display:flex;flex-direction:column;gap:2px">Habe<input type="number" min="0" inputmode="numeric" style="width:80px" value="${g.h||0}" oninput="G[${i}].h=Math.max(0,+this.value||0);upd()"></label><button onclick="G.splice(${i},1);save();render()">✕</button></div>`).join('');
- document.getElementById('addSel').innerHTML=keys.map(n=>`<option>${n}</option>`).join('');
- document.getElementById('rec').innerHTML=keys.map((k,i)=>`<div class="row"><span class="n"><b>${k}</b> <span class="mu">(ergibt ${R[k].o}): ${Object.entries(R[k].i).map(([a,b])=>b+'× '+a).join(', ')}</span></span><input type="number" min="0" placeholder="?" value="${tm(k)==null?'':tm(k)}" oninput="setT(${i},this.value)"></div>`).join('');
+function renderPresets(){const n=Object.keys(P);document.getElementById('presets').innerHTML=n.length?n.map((k,i)=>`<div class="row"><span class="n">${k}</span><button onclick="loadPreset(${i})">Laden</button><button onclick="delPreset(${i})">✕</button></div>`).join(''):'<div class="mu">Noch keine Liste gespeichert.</div>'}
+function savePreset(){const el=document.getElementById('pname');const n=el.value.trim()||('Liste '+(Object.keys(P).length+1));P[n]={G:JSON.parse(JSON.stringify(G)),S:{...S}};el.value='';save();renderPresets()}
+function loadPreset(i){const k=Object.keys(P)[i];G=JSON.parse(JSON.stringify(P[k].G));S={...P[k].S};save();render()}
+function delPreset(i){delete P[Object.keys(P)[i]];save();renderPresets()}
+function render(){renderPresets();
+ document.getElementById('goals').innerHTML=G.map((g,i)=>`<div class="row"><span class="n">${g.n}</span><label class="mu" style="display:flex;flex-direction:column;gap:2px">Ziel<input type="number" min="0" inputmode="numeric" style="width:80px" value="${g.q}" oninput="G[${i}].q=Math.max(0,+this.value||0);upd()"></label><label class="mu" style="display:flex;flex-direction:column;gap:2px">Habe<input type="number" min="0" inputmode="numeric" style="width:80px" value="${S[g.n]||0}" oninput="S[G[${i}].n]=Math.max(0,+this.value||0);upd()"></label><button onclick="G.splice(${i},1);save();render()">✕</button></div>`).join('');
+ document.getElementById('tabs1').innerHTML=document.getElementById('tabs2').innerHTML=tabsHtml();
+ const vis=keys.filter(k=>cat(k)===tab);
+ document.getElementById('addSel').innerHTML=vis.length?vis.map(n=>`<option>${n}</option>`).join(''):'<option value="">(noch keine Rezepte)</option>';
+ document.getElementById('rec').innerHTML=!vis.length?'<div class="mu">In dieser Gruppe gibt es noch keine Rezepte.</div>':keys.map((k,i)=>cat(k)!==tab?'':`<div class="row"><span class="n"><b>${k}</b> <span class="mu">(ergibt ${R[k].o}): ${Object.entries(R[k].i).map(([a,b])=>b+'× '+a).join(', ')}</span></span><input type="number" min="0" placeholder="?" value="${tm(k)==null?'':tm(k)}" oninput="setT(${i},this.value)"></div>`).join('');
+ const raws=[...new Set(keys.flatMap(k=>Object.keys(R[k].i)).filter(a=>!R[a]))];
+ ALL=[...new Set([...raws,...EXTRA,...keys])];
+ document.getElementById('stk').innerHTML=ALL.map((k,i)=>`<div class="row"><span class="n">${k}${EXTRA.includes(k)?' <span class="mu">(noch ohne Rezept)</span>':''}</span><input type="number" min="0" inputmode="numeric" style="width:90px" value="${S[k]||''}" placeholder="0" oninput="S[ALL[${i}]]=Math.max(0,+this.value||0);upd()"></div>`).join('');
  out();
 }
 const miss=(k,v)=>{const m=Math.max(0,v-(S[k]||0));return m?`<b style="color:var(--bad)">−${f(m)}</b>`:'<b style="color:var(--ok)">✓</b>'};
 function setS(i,v){const[k,need]=RAW[i];S[k]=Math.max(0,+v||0);save();document.getElementById('m'+i).innerHTML=miss(k,need)}
+function tplS(){document.getElementById('imp').value=ALL.map(k=>k+'='+(S[k]||0)).join('\n');document.getElementById('impmsg').textContent='Vorlage eingefügt. Mengen anpassen, dann Übernehmen.'}
+function importS(){const msg=document.getElementById('impmsg');const norm=x=>x.toLowerCase().replace(/\s+/g,' ').trim();const map={};ALL.forEach(k=>map[norm(k)]=k);let ok=0;const bad=[];
+ (document.getElementById('imp').value||'').split(/[\n;,]+/).forEach(t=>{if(!t.trim())return;const m=t.match(/^\s*(.+?)\s*[=:]\s*([\d.\s']+)\s*$/);if(!m){bad.push(t.trim());return}const k=map[norm(m[1])];if(!k){bad.push(m[1].trim());return}S[k]=+m[2].replace(/[.\s']/g,'')||0;ok++});
+ save();render();msg.textContent=ok+' Werte übernommen'+(bad.length?'. Nicht erkannt: '+bad.join(', '):'')}
 function setT(i,v){T[keys[i]]=v===''?null:+v;upd()}
 function upd(){save();out()}
-function addGoal(){const n=document.getElementById('addSel').value;if(!G.find(g=>g.n===n))G.push({n,q:1});save();render()}
+function addGoal(){const n=document.getElementById('addSel').value;if(n&&!G.find(g=>g.n===n))G.push({n,q:1});save();render()}
 render();
 </script>
 </body>
