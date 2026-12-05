@@ -51,6 +51,8 @@ table{width:100%;border-collapse:collapse}td,th{padding:5px 3px;text-align:right
 
 <div class="card"><h2>Herstellen und Dauer</h2><div id="steps" class="scroll"></div></div>
 
+<div class="card" id="prem"></div>
+
 <div class="card"><details><summary>Rezepte und Herstellungszeiten (Sekunden pro Craft)</summary><div class="tabs" id="tabs2"></div><div id="rec"></div>
 <div class="mu">Fehlende Zeiten kannst du hier selbst eintragen. Sie werden gespeichert.</div></details></div>
 
@@ -125,12 +127,12 @@ let tab='Material';
 function setTab(t){tab=t;render()}
 const tabsHtml=()=>CATS.map(c=>`<button class="${c===tab?'on':''}" onclick="setTab('${c}')">${c}</button>`).join('');
 const EXTRA=['Leinen','Fell','Gummi','Kräuter','Ballistische Polsterung','Marmor','Stein','Ballistische Titanplatte','Verstärktes FRC','Drachenflammen-Legierung','Gips','Ballistikfaser','Fortg. Drachenflammen-Legierung','Feuerdrachen-Herz','Ballistisches Glas','Ballistische Stahlplatte','Leder','Dicker Stoff','Feinfaden','FRC','Kohlenstoff-Nanomaterial'];
-let S={},RAW=[],P={},ALL=[];
+let S={},RAW=[],P={},ALL=[],Z={o:3,w:1,f:2},PU=false;
 let G=[{n:'Stahlbarren',q:2180},{n:'Titanbarren',q:1030},{n:'Kobaltlegierung',q:520},{n:'Hochenergiebatterie',q:150}],T={};
-try{const o=JSON.parse(localStorage.getItem('mr3'));if(o){G=o.G||G;T=o.T||T;S=o.S||S;P=o.P||P}}catch(e){}
+try{const o=JSON.parse(localStorage.getItem('mr3'));if(o){G=o.G||G;T=o.T||T;S=o.S||S;P=o.P||P;Z=o.Z||Z}}catch(e){}
 if(S['Gelierungsmittel']==null&&S['Zusatzfläschchen']!=null){S.Gelierungsmittel=S['Zusatzfläschchen']}delete S['Zusatzfläschchen'];
 G.forEach(g=>{if(g.h){S[g.n]=Math.max(S[g.n]||0,g.h)}delete g.h});
-const save=()=>{try{localStorage.setItem('mr3',JSON.stringify({G,T,S,P}))}catch(e){}};
+const save=()=>{try{localStorage.setItem('mr3',JSON.stringify({G,T,S,P,Z}))}catch(e){}};
 const f=n=>Math.round(n).toLocaleString('de-AT');
 const tm=k=>T[k]!=null?T[k]:R[k].t;
 const fmt=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h?h+' h ':'')+(h||m?m+' min ':'')+x+' s'};
@@ -148,6 +150,7 @@ function out(){
  let tot=0;const unk=[];
  const rows=keys.filter(k=>crafts[k]).map(k=>{const n=crafts[k],t=tm(k);if(t==null)unk.push(k);else tot+=n*t;return`<tr><td>${k}</td><td>${f(n*R[k].o)}</td><td>${f(n)}</td><td>${t==null?'?':fmt(n*t)}</td></tr>`});
  document.getElementById('steps').innerHTML=rows.length?`<table><tr><th>Produkt</th><th>Menge</th><th>Crafts</th><th>Dauer</th></tr>${rows.join('')}</table><p><b>Gesamtdauer nacheinander: ${fmt(tot)}</b>${unk.length?'<br><span class="mu">Zeit unbekannt für: '+unk.join(', ')+'</span>':''}</p><p class="mu">Parallele Crafts in mehreren Öfen sind kürzer.</p>`:'<span class="mu">Nichts herzustellen.</span>';
+ renderPrem();
 }
 function renderPresets(){const n=Object.keys(P);document.getElementById('presets').innerHTML=n.length?n.map((k,i)=>`<div class="row"><span class="n">${k}</span><button onclick="loadPreset(${i})">Laden</button><button onclick="delPreset(${i})">✕</button></div>`).join(''):'<div class="mu">Noch keine Liste gespeichert.</div>'}
 function savePreset(){const el=document.getElementById('pname');const n=el.value.trim()||('Liste '+(Object.keys(P).length+1));P[n]={G:JSON.parse(JSON.stringify(G)),S:{...S}};el.value='';save();renderPresets()}
@@ -172,8 +175,23 @@ function importS(){const msg=document.getElementById('impmsg');const norm=x=>x.t
  save();render();msg.textContent=ok+' Werte übernommen'+(bad.length?'. Nicht erkannt: '+bad.join(', '):'')}
 function setT(i,v){T[keys[i]]=v===''?null:+v;upd()}
 function upd(){save();out()}
+const cyrb53=(str,seed=0)=>{let h1=0xdeadbeef^seed,h2=0x41c6ce57^seed;for(let i=0,ch;i<str.length;i++){ch=str.charCodeAt(i);h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677)}h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return 4294967296*(2097151&h2)+(h1>>>0)};
+const PWH=2926982201658497;
+const BENCH=['Seil','Feinfaden','Dicker Stoff','Leder','Medikit','Medizinkoffer-Kiste','Verband','Machete','Baseballschläger','Steinaxt','Steinspitzhacke'];
+const station=k=>BENCH.includes(k)?'w':cat(k)==='Ausrüstung'?'w':cat(k)==='Waffen'?'f':'o';
+const SN={o:'Ofen',w:'Ausrüstungswerkbank',f:'Waffenwerkbank'};
+function unlock(){const v=document.getElementById('ppw').value;if(cyrb53(v)===PWH){PU=true;renderPrem()}else{document.getElementById('pmsg').textContent='Falsches Passwort'}}
+function setZ(k,v){Z[k]=Math.max(1,Math.floor(+v)||1);save();renderPrem()}
+function renderPrem(){const el=document.getElementById('prem');
+ if(!PU){el.innerHTML='<h2>⭐ Premium: Was kann ich herstellen?</h2><div class="row"><input id="ppw" type="password" placeholder="Passwort" style="flex:1;min-width:0" onkeydown="if(event.key===\'Enter\')unlock()"><button class="pri" onclick="unlock()">Entsperren</button></div><div class="mu" id="pmsg">Zeigt anhand deines Bestands, was du sofort herstellen kannst und was am schnellsten geht.</div>';return}
+ const rows=[];
+ keys.forEach(k=>{const r=R[k];let n=Infinity;for(const[a,b]of Object.entries(r.i))n=Math.min(n,Math.floor((S[a]||0)/b));if(!(n>=1)||!isFinite(n))return;const t=tm(k),st=station(k);rows.push({k,n,t,st,tot:t==null?null:n*t/Z[st]})});
+ rows.sort((a,b)=>(a.tot==null)-(b.tot==null)||(a.tot-b.tot)||0);
+ const inp=(k,l)=>`<label class="mu" style="display:flex;flex-direction:column;gap:2px;flex:1">${l}<input type="number" min="1" inputmode="numeric" style="width:100%" value="${Z[k]}" onchange="setZ('${k}',this.value)"></label>`;
+ el.innerHTML='<h2>⭐ Premium: Was kann ich herstellen?</h2><div class="row">'+inp('o','Öfen')+inp('w','Ausrüstungswerkbänke')+inp('f','Waffenwerkbänke')+'</div>'+(rows.length?`<div class="scroll"><table><tr><th>Produkt</th><th>Station</th><th>Max. Crafts</th><th>1 Craft</th><th>Alles (parallel)</th></tr>${rows.map(r=>`<tr><td>${r.k}</td><td>${SN[r.st]}</td><td>${f(r.n)}</td><td>${r.t==null?'?':fmt(r.t)}</td><td>${r.tot==null?'?':fmt(r.tot)}</td></tr>`).join('')}</table></div><div class="mu">Sortiert nach der kürzesten Gesamtdauer. Gerechnet wird mit deinem Bestand an direkten Zutaten, Zwischenprodukte musst du erst herstellen. Die Dauer teilt sich auf die Anzahl deiner Stationen.</div>`:'<div class="mu">Mit deinem Bestand kann ich aktuell nichts herstellen. Trage zuerst deinen Bestand ein.</div>')+'<button onclick="PU=false;renderPrem()" style="margin-top:8px">Sperren</button>';}
+
 function addGoal(){const n=document.getElementById('addSel').value;if(n&&!G.find(g=>g.n===n))G.push({n,q:1});save();render()}
-render();
+render();renderPrem();
 </script>
 </body>
 </html>
